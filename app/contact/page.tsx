@@ -1,9 +1,9 @@
 'use client';
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Mail, Phone } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { CONTACT_EMAIL, CONTACT_PHONE, resolveServiceOption, serviceOptions } from '@/lib/contact';
+import { CONTACT_EMAIL, resolveServiceOption, serviceOptions } from '@/lib/contact';
 
 const initialForm = {
   name: '',
@@ -153,18 +153,6 @@ function ContactFormContent() {
                   <p className="text-sm uppercase tracking-[0.2em] text-[var(--text-muted)]">Email</p>
                   <a href={`mailto:${CONTACT_EMAIL}`} className="mt-1 block font-body text-base text-[var(--navy)] hover:text-[var(--teal)]">
                     {CONTACT_EMAIL}
-                  </a>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-4 rounded-2xl border border-[var(--line)] bg-[var(--bg-soft)] p-4">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--teal-soft)] text-[var(--teal)]">
-                  <Phone className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-sm uppercase tracking-[0.2em] text-[var(--text-muted)]">Phone</p>
-                  <a href={`tel:${CONTACT_PHONE.replace(/[^\d+]/g, '')}`} className="mt-1 block font-body text-base text-[var(--navy)] hover:text-[var(--teal)]">
-                    {CONTACT_PHONE}
                   </a>
                 </div>
               </div>

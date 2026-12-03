@@ -25,9 +25,6 @@ export default function Footer() {
             US-focused medical billing and revenue cycle management services delivered with HIPAA-compliant workflows, transparent reporting,
             and global billing expertise.
           </p>
-          <div className="space-y-2 text-sm text-slate-300">
-            <p className="font-body">Phone: <a href="tel:+923024133179" className="text-[var(--teal)]">+92-302-4133179</a></p>
-          </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {footerLinks.map((item) => (

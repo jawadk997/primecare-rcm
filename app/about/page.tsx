@@ -13,7 +13,7 @@ const values = [
 
 const team = [
   { name: 'M. Afnan', role: 'Founder & Head of Strategy' },
-  { name: 'Asim Peerzada', role: 'Operations Director' },
+  { name: 'Laraib Bhatti', role: 'Operations Director' },
   { name: 'Muhammad Usman', role: 'General Manager RCM' },
 ];
 

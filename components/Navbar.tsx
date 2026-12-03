@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
-import { Menu, X, Phone } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navItems = [
@@ -70,10 +70,6 @@ export default function Navbar() {
           >
             Contact Us
           </Link>
-          <a href="tel:+923024133179" className="font-body inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm text-[var(--navy)]">
-            <Phone className="h-4 w-4 text-[var(--navy)]" />
-            +92-302-4133179
-          </a>
           <button type="button" onClick={() => setOpen((prev) => !prev)} className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--line)] bg-[var(--bg-soft)] text-[var(--navy)] transition hover:bg-[var(--teal-soft)] md:hidden">
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -114,9 +110,6 @@ export default function Navbar() {
           >
             Contact Us
           </Link>
-          <div className="mt-4 flex flex-col gap-3 border-t border-[var(--line)] pt-4">
-            <a href="tel:+923024133179" className="font-body text-sm text-[var(--navy)] hover:text-[var(--teal)]">+92-302-4133179</a>
-          </div>
         </div>
       </motion.div>
         </header>
