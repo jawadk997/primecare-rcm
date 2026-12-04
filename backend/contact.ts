@@ -1,25 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
-import { Resend } from 'resend';
 import { CONTACT_EMAIL, normalizeServiceValue, serviceOptions } from '@/lib/contact';
 
 const MAX_FIELD_LENGTH = 200;
 const MAX_MESSAGE_LENGTH = 2000;
-const resendApiKey = process.env.RESEND_API_KEY;
-const gmailUser = process.env.GMAIL_USER || CONTACT_EMAIL;
-const gmailAppPassword = process.env.GMAIL_APP_PASSWORD;
-const fromEmail = process.env.RESEND_FROM_EMAIL || 'PrimeCare RCM <onboarding@resend.dev>';
-const destinationEmail = process.env.CONTACT_EMAIL || CONTACT_EMAIL;
-const resend = resendApiKey ? new Resend(resendApiKey) : null;
-const gmailTransport = gmailUser && gmailAppPassword
-  ? nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: gmailUser,
-        pass: gmailAppPassword,
-      },
-    })
-  : null;
+
+function getSmtpConfig() {
+  const host = process.env.SMTP_HOST;
+  const port = Number(process.env.SMTP_PORT);
+  const user = process.env.GMAIL_USER;
+  const password = process.env.GMAIL_APP_PASSWORD;
+
+  if (!host || !user || !password || ![465, 587].includes(port)) {
+    return null;
+  }
+
+  return {
+    user,
+    transport: nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      requireTLS: port === 587,
+      auth: { user, pass: password },
+    }),
+  };
+}
 
 function sanitizeString(value: unknown, maxLength = MAX_FIELD_LENGTH) {
   if (typeof value !== 'string') {
@@ -32,6 +38,20 @@ function sanitizeString(value: unknown, maxLength = MAX_FIELD_LENGTH) {
 
 function isValidEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    };
+
+    return entities[character];
+  });
 }
 
 export async function handleContactSubmission(request: NextRequest) {
@@ -78,83 +98,61 @@ export async function handleContactSubmission(request: NextRequest) {
       );
     }
 
-    const inquiryHtml = `
-      <div style="font-family: Arial, sans-serif; color: #10233f; line-height: 1.6;">
-        <h2 style="margin-bottom: 18px;">New PrimeCare RCM Website Inquiry</h2>
-        <p><strong>Name:</strong> ${name}</p>
-        <p><strong>Practice / Business:</strong> ${businessName}</p>
-        <p><strong>Email:</strong> ${email}</p>
-        <p><strong>Phone:</strong> ${phone || 'Not provided'}</p>
-        <p><strong>Service Interested In:</strong> ${service}</p>
-        <p><strong>Message:</strong></p>
-        <p>${message.replace(/\n/g, '<br />')}</p>
-      </div>
-    `;
-
-    const customerHtml = `
-      <div style="font-family: Arial, sans-serif; color: #10233f; line-height: 1.7;">
-        <p>Thank you for contacting PrimeCare RCM Solutions.</p>
-        <p>We have received your inquiry regarding <strong>${service}</strong>.</p>
-        <p>Our team will review your request and get back to you as soon as possible.</p>
-        <p>Best regards,<br />PrimeCare RCM Solutions</p>
-      </div>
-    `;
-
-    if (gmailTransport && gmailAppPassword) {
-      await gmailTransport.sendMail({
-        from: `PrimeCare RCM Solutions <${gmailUser}>`,
-        to: destinationEmail,
-        replyTo: email,
-        subject: 'New PrimeCare RCM Website Inquiry',
-        html: inquiryHtml,
-        text: `${name} (${email})\n\nPractice: ${businessName}\nPhone: ${phone || 'Not provided'}\nService: ${service}\n\nMessage:\n${message}`,
-      });
-
-      await gmailTransport.sendMail({
-        from: `PrimeCare RCM Solutions <${gmailUser}>`,
-        to: email,
-        subject: 'Thank You for Contacting PrimeCare RCM Solutions',
-        html: customerHtml,
-      });
-
-      return NextResponse.json(
-        {
-          success: true,
-          message: "Thank you for contacting PrimeCare RCM Solutions. We've received your inquiry and our team will get back to you shortly.",
-        },
-        { status: 200 }
-      );
-    }
-
-    if (!resend || !fromEmail || !destinationEmail) {
-      console.error('No supported email transport is configured for contact form submission.');
+    const smtpConfig = getSmtpConfig();
+    if (!smtpConfig) {
+      console.error('Gmail SMTP is not configured. Set SMTP_HOST, SMTP_PORT, GMAIL_USER, and GMAIL_APP_PASSWORD.');
       return NextResponse.json(
         { message: 'Email service is not configured for this environment.' },
         { status: 500 }
       );
     }
 
-    const inquiryResult = await resend.emails.send({
-      from: fromEmail,
-      to: [destinationEmail],
+    const { user: smtpUser, transport: smtpTransport } = smtpConfig;
+    const destinationEmail = process.env.CONTACT_EMAIL || CONTACT_EMAIL;
+    const safeName = escapeHtml(name);
+    const safeBusinessName = escapeHtml(businessName);
+    const safeEmail = escapeHtml(email);
+    const safePhone = escapeHtml(phone || 'Not provided');
+    const safeService = escapeHtml(service);
+    const safeMessage = escapeHtml(message).replace(/\n/g, '<br />');
+
+    const inquiryHtml = `
+      <div style="font-family: Arial, sans-serif; color: #10233f; line-height: 1.6;">
+        <h2 style="margin-bottom: 18px;">New PrimeCare RCM Website Inquiry</h2>
+        <p><strong>Name:</strong> ${safeName}</p>
+        <p><strong>Practice / Business:</strong> ${safeBusinessName}</p>
+        <p><strong>Email:</strong> ${safeEmail}</p>
+        <p><strong>Phone:</strong> ${safePhone}</p>
+        <p><strong>Service Interested In:</strong> ${safeService}</p>
+        <p><strong>Message:</strong></p>
+        <p>${safeMessage}</p>
+      </div>
+    `;
+
+    const customerHtml = `
+      <div style="font-family: Arial, sans-serif; color: #10233f; line-height: 1.7;">
+        <p>Thank you for contacting PrimeCare RCM Solutions.</p>
+        <p>We have received your inquiry regarding <strong>${safeService}</strong>.</p>
+        <p>Our team will review your request and get back to you as soon as possible.</p>
+        <p>Best regards,<br />PrimeCare RCM Solutions</p>
+      </div>
+    `;
+
+    await smtpTransport.sendMail({
+      from: `PrimeCare RCM Solutions <${smtpUser}>`,
+      to: destinationEmail,
       replyTo: email,
       subject: 'New PrimeCare RCM Website Inquiry',
       html: inquiryHtml,
       text: `${name} (${email})\n\nPractice: ${businessName}\nPhone: ${phone || 'Not provided'}\nService: ${service}\n\nMessage:\n${message}`,
     });
 
-    const confirmationResult = await resend.emails.send({
-      from: fromEmail,
-      to: [email],
+    await smtpTransport.sendMail({
+      from: `PrimeCare RCM Solutions <${smtpUser}>`,
+      to: email,
       subject: 'Thank You for Contacting PrimeCare RCM Solutions',
       html: customerHtml,
     });
-
-    if (inquiryResult.error || confirmationResult.error) {
-      const failedMessage = inquiryResult.error?.message || confirmationResult.error?.message || 'Unable to send email message.';
-      console.error('Resend send failed:', { failedMessage, destinationEmail });
-      return NextResponse.json({ message: 'We were unable to send your message right now. Please try again in a few minutes.' }, { status: 500 });
-    }
 
     return NextResponse.json(
       {
